@@ -1,0 +1,30 @@
+# Ignore build artifacts
+/build/
+
+# Ignore vcpkg installed directories (optional)
+/vcpkg_installed/
+
+# Ignore VS Code workspace settings
+.vscode/
+
+# CMake files and generated project files
+CMakeFiles/
+CMakeCache.txt
+cmake_install.cmake
+Makefile
+
+# Visual Studio / Windows
+*.vcxproj.user
+*.suo
+*.user
+*.pdb
+*.obj
+*.exe
+*.dll
+*.lib
+
+# Misc
+*.log
+*.tmp
+Thumbs.db
+.DS_Store
