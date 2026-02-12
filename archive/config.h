@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 
 #include <iostream>
 #include <fstream>
@@ -7,7 +7,7 @@
 
 std::string getConfig(const char* configFile,const char* vName)
 {
-	// std::ifstream is RAII, i.e. no need to call close
+	
     std::ifstream cFile(configFile);
     if (cFile.is_open())
     {
@@ -21,7 +21,7 @@ std::string getConfig(const char* configFile,const char* vName)
             auto name = line.substr(0, delimiterPos);
             auto value = line.substr(delimiterPos + 1);
 
-            //Custom coding
+            
             if (name == vName) 
 			{
 				return value;
@@ -34,3 +34,4 @@ std::string getConfig(const char* configFile,const char* vName)
     }
     return 0;
 }
+

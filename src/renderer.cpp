@@ -1,9 +1,9 @@
-#include "renderer.h"
+﻿#include "renderer.h"
 #include "game.h"
 
-// renderGame(): draw the visible cells for the current generation. This
-// function should only perform drawing calls (no BeginDrawing/EndDrawing)
-// so the caller (main loop) can manage frame begin/end and background.
+
+
+
 void renderGame() {
     const Cell (*currentMap)[N] = getCurrentMap();
     for (int y = 0; y < M; ++y) {

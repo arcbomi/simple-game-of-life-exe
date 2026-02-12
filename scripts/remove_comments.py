@@ -1,220 +1,168 @@
 #!/usr/bin/env python3
 """
-remove_comments.py
+Simple script to remove C/C++ comments from .cpp and .h files recursively.
+Overwrites files in place (no backups). Use git to manage history/backups.
 
-Recursively remove C/C++ comments (// line and /* block */) from .cpp and .h files
-while preserving string literals, character literals and raw string literals. By default
-it edits files in-place and creates a .bak backup. Use --dry-run to preview changes.
-
-Usage:
-    python scripts/remove_comments.py [path] [--exts ".cpp,.h"] [--dry-run] [--no-backup]
-
-Notes:
-- This script attempts to preserve line breaks for block comments so line numbering remains useful.
-- Raw string literals (R"delim(...)delim") are supported.
+Usage: python scripts/remove_comments.py [root_dir]
+If root_dir is omitted, current directory is used.
 """
-from __future__ import annotations
-import argparse
-import os
 import sys
-from pathlib import Path
+import os
+
+EXTS = ('.cpp', '.h', '.hpp', '.c', '.cc')
 
 
-def remove_comments_from_text(src: str) -> str:
-    """Remove C/C++ comments from src and return cleaned text.
-
-    Keeps string literals (single and double quoted), char literals, and raw string literals intact.
-    For block comments (/* */) we preserve any newlines inside the comment to keep line numbers.
-    For line comments (//) we remove up to the end of line but keep the newline.
-    """
-    i = 0
+def strip_comments(src: str) -> str:
+    """Remove // and /* */ comments from source code while preserving
+    string and character literals. Newlines inside block comments are
+    preserved so line numbers remain aligned."""
     n = len(src)
-    out_chars = []
-    STATE_NORMAL = 0
-    STATE_SL_COMMENT = 1
-    STATE_ML_COMMENT = 2
-    STATE_STRING = 3
-    STATE_CHAR = 4
-    STATE_RAWSTRING = 5
-
-    state = STATE_NORMAL
-    string_quote = ''
-    raw_delim = ''
-    raw_close = ''
-
+    i = 0
+    out = []
+    state = 'NORMAL'
+    # states: NORMAL, SLASH, SINGLE, MULTI, DQUOTE, SQUOTE
     while i < n:
         ch = src[i]
-
-        if state == STATE_NORMAL:
+        if state == 'NORMAL':
             if ch == '/':
-                # Potential comment
+                # lookahead
                 if i + 1 < n:
                     nxt = src[i+1]
                     if nxt == '/':
-                        state = STATE_SL_COMMENT
                         i += 2
+                        state = 'SINGLE'
                         continue
                     elif nxt == '*':
-                        state = STATE_ML_COMMENT
                         i += 2
-                        # For block comment, we will preserve newlines but skip other chars
+                        state = 'MULTI'
+                        # count newlines inside to preserve them
+                        nl_count = 0
+                        while i < n:
+                            if src[i] == '\n':
+                                nl_count += 1
+                                i += 1
+                            elif i+1 < n and src[i] == '*' and src[i+1] == '/':
+                                i += 2
+                                break
+                            else:
+                                i += 1
+                        # preserve newlines
+                        out.append('\n' * nl_count)
+                        state = 'NORMAL'
                         continue
                     else:
-                        out_chars.append(ch)
+                        out.append(ch)
                         i += 1
                         continue
                 else:
-                    out_chars.append(ch)
+                    out.append(ch)
                     i += 1
                     continue
-            elif ch == '"' or ch == "'":
-                # Start of string or char literal
-                if ch == '"':
-                    state = STATE_STRING
-                    string_quote = '"'
-                else:
-                    state = STATE_CHAR
-                    string_quote = "'"
-                out_chars.append(ch)
+            elif ch == '"':
+                out.append(ch)
                 i += 1
+                state = 'DQUOTE'
                 continue
-            elif ch == 'R':
-                # Potential raw string literal: R"delim(... )delim"
-                if i + 1 < n and src[i+1] == '"':
-                    # Find '(' after the opening quote to capture the delimiter
-                    j = i + 2
-                    while j < n and src[j] != '(':
-                        j += 1
-                    if j < n and src[j] == '(':
-                        # delimiter is between i+2 and j
-                        raw_delim = src[i+2:j]
-                        raw_close = ')' + raw_delim + '"'
-                        state = STATE_RAWSTRING
-                        # copy the leading R"delim(
-                        out_chars.extend(src[i:j+1])
-                        i = j + 1
-                        continue
-                    else:
-                        # not a raw string, just copy 'R'
-                        out_chars.append(ch)
-                        i += 1
-                        continue
-                else:
-                    out_chars.append(ch)
-                    i += 1
-                    continue
+            elif ch == "'":
+                out.append(ch)
+                i += 1
+                state = 'SQUOTE'
+                continue
             else:
-                out_chars.append(ch)
+                out.append(ch)
                 i += 1
                 continue
-
-        elif state == STATE_SL_COMMENT:
-            # Skip until end of line, then emit the newline and go back to normal
+        elif state == 'SINGLE':
+            # skip until end of line
             if ch == '\n':
-                out_chars.append(ch)
-                state = STATE_NORMAL
+                out.append(ch)
+                state = 'NORMAL'
             i += 1
             continue
-
-        elif state == STATE_ML_COMMENT:
-            # Skip until closing */. Preserve newlines
-            if ch == '*' and (i + 1) < n and src[i+1] == '/':
+        elif state == 'MULTI':
+            # shouldn't reach here because MULTI is handled inline, but keep guard
+            if i+1 < n and ch == '*' and src[i+1] == '/':
                 i += 2
-                state = STATE_NORMAL
-                continue
+                state = 'NORMAL'
             else:
-                if ch == '\n':
-                    out_chars.append('\n')
-                # else drop the char (replace with nothing)
+                out.append(ch)
                 i += 1
-                continue
-
-        elif state == STATE_STRING or state == STATE_CHAR:
-            out_chars.append(ch)
+            continue
+        elif state == 'DQUOTE':
+            out.append(ch)
             if ch == '\\':
-                # Escape sequence, copy next char too to avoid ending prematurely
-                if i + 1 < n:
-                    out_chars.append(src[i+1])
+                # escape, copy next char as well
+                if i+1 < n:
+                    out.append(src[i+1])
                     i += 2
-                    continue
                 else:
                     i += 1
-                    continue
-            elif ch == string_quote:
-                state = STATE_NORMAL
-                string_quote = ''
+            elif ch == '"':
                 i += 1
-                continue
+                state = 'NORMAL'
             else:
                 i += 1
-                continue
-
-        elif state == STATE_RAWSTRING:
-            # Copy until we encounter the raw_close sequence
-            if src.startswith(raw_close, i):
-                # copy raw_close and return to normal
-                out_chars.extend(raw_close)
-                i += len(raw_close)
-                state = STATE_NORMAL
-                raw_delim = ''
-                raw_close = ''
-                continue
-            else:
-                # copy char as-is (raw strings can contain anything including newlines)
-                out_chars.append(ch)
+            continue
+        elif state == 'SQUOTE':
+            out.append(ch)
+            if ch == '\\':
+                if i+1 < n:
+                    out.append(src[i+1])
+                    i += 2
+                else:
+                    i += 1
+            elif ch == "'":
                 i += 1
-                continue
+                state = 'NORMAL'
+            else:
+                i += 1
+            continue
+        else:
+            # unknown state, copy char
+            out.append(ch)
+            i += 1
+    return ''.join(out)
 
-    return ''.join(out_chars)
 
-
-def process_file(path: Path, inplace: bool = True, backup: bool = True) -> bool:
-    text = path.read_text(encoding='utf-8', errors='replace')
-    new_text = remove_comments_from_text(text)
-    if new_text == text:
+def process_file(path: str) -> bool:
+    try:
+        with open(path, 'r', encoding='utf-8', errors='replace') as f:
+            src = f.read()
+    except Exception as e:
+        print(f"[skip] {path} (read error: {e})")
         return False
-    if inplace:
-        if backup:
-            bak = path.with_suffix(path.suffix + '.bak')
-            bak.write_text(text, encoding='utf-8')
-        path.write_text(new_text, encoding='utf-8')
-    return True
-
-
-def find_files(root: Path, exts: list[str]) -> list[Path]:
-    res = []
-    for p in root.rglob('*'):
-        if p.is_file() and p.suffix in exts:
-            # skip build/ directories
-            if any(part.lower() in ('build', 'bin', 'out') for part in p.parts):
-                continue
-            res.append(p)
-    return res
-
-
-def main(argv=None):
-    parser = argparse.ArgumentParser(description='Remove C/C++ comments from .cpp/.h files')
-    parser.add_argument('path', nargs='?', default='.', help='Root directory to process')
-    parser.add_argument('--exts', default='.cpp,.h', help='Comma-separated extensions to process')
-    parser.add_argument('--dry-run', action='store_true', help='Do not modify files; just list files that would change')
-    parser.add_argument('--no-backup', action='store_true', help='Do not keep .bak backups')
-    args = parser.parse_args(argv)
-
-    root = Path(args.path).resolve()
-    exts = [e if e.startswith('.') else '.' + e for e in args.exts.split(',')]
-    files = find_files(root, exts)
-    changed = []
-    for f in files:
+    new = strip_comments(src)
+    if new != src:
         try:
-            modified = process_file(f, inplace=not args.dry_run, backup=not args.no_backup)
-            if modified:
-                changed.append(str(f))
-                print(('DRY ' if args.dry_run else 'MODIFIED') + ': ' + str(f))
+            with open(path, 'w', encoding='utf-8', errors='replace') as f:
+                f.write(new)
+            print(f"[updated] {path}")
+            return True
         except Exception as e:
-            print('ERROR processing', f, e)
-    print('Files changed:', len(changed))
-    return 0
+            print(f"[error] {path} (write error: {e})")
+            return False
+    else:
+        print(f"[unchanged] {path}")
+        return False
+
+
+def main(root: str):
+    count = 0
+    for dirpath, dirnames, filenames in os.walk(root):
+        # skip .git and build directories
+        if '.git' in dirpath.split(os.sep):
+            continue
+        if 'build' in dirpath.split(os.sep):
+            continue
+        for fn in filenames:
+            if fn.lower().endswith(EXTS):
+                full = os.path.join(dirpath, fn)
+                if process_file(full):
+                    count += 1
+    print(f"Done. Files updated: {count}")
 
 
 if __name__ == '__main__':
-    sys.exit(main())
+    root = sys.argv[1] if len(sys.argv) > 1 else '.'
+    print("Removing C/C++ comments in-place (no backups). Use git to track changes.)")
+    main(root)

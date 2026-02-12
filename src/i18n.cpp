@@ -25,7 +25,6 @@ static const std::map<std::string, std::map<std::string, std::string>> TRANSLATI
         { "dominant", "Доминирующий id: %d" }
     } },
     { "kk", {
-        // NOTE: these are basic placeholders in Latin Kazakh; please replace with native-reviewed translations if needed
         { "run", "Jürgizu" },
         { "edit", "Tüzetiw" },
         { "restart", "Qayta jürgizu" },
@@ -39,27 +38,23 @@ std::string i18n_get(const char *key) {
     const Config &cfg = getAppConfig();
     std::string lang = cfg.lang;
     if (lang.empty()) lang = "en";
-    // normalize to first two letters
     if (lang.size() > 2) lang = lang.substr(0,2);
     auto it = TRANSLATIONS.find(lang);
     if (it != TRANSLATIONS.end()) {
         auto it2 = it->second.find(key);
         if (it2 != it->second.end()) return it2->second;
     }
-    // fallback to English
     auto itEn = TRANSLATIONS.find("en");
     if (itEn != TRANSLATIONS.end()) {
         auto it3 = itEn->second.find(key);
         if (it3 != itEn->second.end()) return it3->second;
     }
-    // last resort: return key
     return std::string(key);
 }
 
 bool i18n_init() {
     const char *fontPath = "assets/DejaVuSans.ttf";
     if (_access(fontPath, 0) != -1) {
-        // Build glyph list: ASCII, Cyrillic, Latin Extended-A (for Kazakh Latin letters)
         std::vector<int> glyphs;
         for (int c = 32; c < 127; ++c) glyphs.push_back(c);
         for (int c = 0x0400; c <= 0x04FF; ++c) glyphs.push_back(c);
@@ -75,7 +70,6 @@ bool i18n_init() {
         printf("i18n: Using default font (limited glyph coverage)\n");
     }
 
-    // Debug: print sample translation bytes
     const std::string sample = i18n_get("run");
     printf("i18n 'run' as string: %s\n", sample.c_str());
     printf("i18n 'run' bytes in hex: ");

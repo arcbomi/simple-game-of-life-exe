@@ -1,4 +1,4 @@
-#include "game_cmd.h"
+﻿#include "game_cmd.h"
 #include "game.h"
 #include <cstdio>
 #include <string>
@@ -16,3 +16,4 @@ void printEndMapToStdout() {
         std::printf("%s\n", line.c_str());
     }
 }
+

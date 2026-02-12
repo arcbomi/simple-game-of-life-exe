@@ -1,15 +1,15 @@
-#include "ui/palette.h"
+﻿#include "ui/palette.h"
 #include <raylib.h>
 #include "state.h"
 
-// Palette layout (top-left)
+
 static const int PALETTE_X = 10;
-// Move palette a bit lower to avoid overlapping the status overlay
+
 static const int PALETTE_Y = 64;
 static const int PALETTE_CELL = 20;
 static const int PALETTE_SPACING = 6;
 
-// Selected palette index (internal)
+
 static int selectedColor = 1;
 
 void palette_handleInput() {
@@ -19,7 +19,7 @@ void palette_handleInput() {
         int cy = PALETTE_Y;
         bool inside = (mousePos.x >= cx && mousePos.x <= cx + PALETTE_CELL && mousePos.y >= cy && mousePos.y <= cy + PALETTE_CELL);
         if (inside && IsMouseButtonPressed(MOUSE_LEFT_BUTTON)) {
-            selectedColor = i; // pick color id
+            selectedColor = i; 
         }
     }
 }
@@ -51,3 +51,4 @@ void palette_setSelectedIndex(int idx) {
 int palette_getSelectedIndex() {
     return selectedColor;
 }
+

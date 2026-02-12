@@ -5,7 +5,6 @@
 #include <io.h>
 #include <windows.h>
 
-// Implementation of getConfig
 std::string getConfig(const char* configFile, const char* vName) {
     std::ifstream cFile(configFile);
     if (cFile.is_open()) {
@@ -19,13 +18,10 @@ std::string getConfig(const char* configFile, const char* vName) {
             auto val = line.substr(eq + 1);
             if (name == vName) return val;
         }
-    } else {
-        // optional: don't show a modal message box here in library code
     }
     return std::string();
 }
 
-// Implementation of fileConfig
 Config fileConfig() {
     Config cfg;
     const char* path = ".conf";
@@ -36,14 +32,13 @@ Config fileConfig() {
         v = getConfig(path, "sleep"); if (!v.empty()) cfg.sleep = std::stoi(v);
         v = getConfig(path, "space"); if (!v.empty()) cfg.space = std::stoi(v);
         v = getConfig(path, "caption"); if (!v.empty()) cfg.caption = v;
-    v = getConfig(path, "help_url"); if (!v.empty()) cfg.help_url = v;
+        v = getConfig(path, "help_url"); if (!v.empty()) cfg.help_url = v;
         v = getConfig(path, "lang"); if (!v.empty()) cfg.lang = v;
         v = getConfig(path, "createMap"); if (!v.empty()) std::istringstream(v) >> cfg.createMap;
     }
     return cfg;
 }
 
-// Cached application config. Loads once from .conf on first call.
 const Config &getAppConfig() {
     static Config cfg = fileConfig();
     return cfg;
