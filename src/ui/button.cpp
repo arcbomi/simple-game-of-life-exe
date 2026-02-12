@@ -2,21 +2,30 @@
 #include <raylib.h>
 #include "game.h"
 #include "ui/status.h"
+#include "config.h"
+#include "i18n.h"
+#include "font.h"
 #include <vector>
+#include <string>
 #include "state.h"
 
 // Button area (pixels)
-static const int BTN_W = 100;
-static const int BTN_H = 28;
-static const int BTN_PADDING = 10;
+// Button sizing (pixels) — increased for better touch/click targets
+static const int BTN_W = 140;
+static const int BTN_H = 36;
+static const int BTN_PADDING = 12;
+// Vertical spacing between buttons
+static const int BTN_SPACING = 12;
 // Show dominant overlay state (moved up so functions can reference it)
 static bool showDominant = false;
 static Cell dominantCell;
+// Default help URL used when none provided in .conf
+static const char *DEFAULT_HELP_URL = "https://www.youtube.com/results?search_query=game+of+life+tutorial";
 // Small helpers to avoid repetition: compute button rectangle for a given row
 static Rectangle buttonRect(int row) {
     int winW = GetScreenWidth();
     int bx = winW - BTN_W - BTN_PADDING;
-    int by = BTN_PADDING + row * (BTN_H + 8);
+    int by = BTN_PADDING + row * (BTN_H + BTN_SPACING);
     Rectangle r;
     r.x = (float)bx;
     r.y = (float)by;
@@ -32,9 +41,14 @@ static bool buttonClicked(const Rectangle &r) {
 
 static void drawButton(const Rectangle &r, const char *label, Color bg) {
     DrawRectangle((int)r.x, (int)r.y, (int)r.width, (int)r.height, bg);
-    int fontSize = 14;
-    int tw = MeasureText(label, fontSize);
-    DrawText(label, (int)(r.x + (r.width - tw) / 2), (int)(r.y + (r.height - fontSize) / 2), fontSize, RAYWHITE);
+    // Larger font to match bigger buttons
+    int fontSize = 18;
+    Vector2 size = MeasureTextEx(appFont, label, (float)fontSize, 0);
+    int tw = (int)size.x;
+    Vector2 pos;
+    pos.x = r.x + (r.width - tw) / 2;
+    pos.y = r.y + (r.height - fontSize) / 2;
+    DrawTextEx(appFont, label, pos, (float)fontSize, 0, RAYWHITE);
 }
 
 void handleToggleButton() {
@@ -49,7 +63,8 @@ void handleToggleButton() {
 void drawToggleButton() {
     Rectangle r = buttonRect(0);
     Color bg = editMode ? DARKGREEN : DARKGRAY;
-    drawButton(r, editMode ? "Run" : "Edit", bg);
+    std::string label = editMode ? i18n_get("run") : i18n_get("edit");
+    drawButton(r, label.c_str(), bg);
 }
 
 void handleRestartButton() {
@@ -66,7 +81,8 @@ void handleRestartButton() {
 
 void drawRestartButton() {
     Rectangle r = buttonRect(1);
-    drawButton(r, "Restart", DARKGRAY);
+    std::string label = i18n_get("restart");
+    drawButton(r, label.c_str(), DARKGRAY);
 }
 
 // Finish button implementation
@@ -88,7 +104,8 @@ void handleFinishButton() {
 
 void drawFinishButton() {
     Rectangle r = buttonRect(2);
-    drawButton(r, "Finish", DARKGRAY);
+    std::string btnLabel = i18n_get("finish");
+    drawButton(r, btnLabel.c_str(), DARKGRAY);
 
     if (!showDominant) return;
 
@@ -101,10 +118,15 @@ void drawFinishButton() {
     DrawRectangle(sx, sy, sw, sw, dominantCell.col);
     DrawRectangleLines(sx, sy, sw, sw, BLACK);
 
-    const char *label = TextFormat("Dominant id: %d", dominantCell.id);
+    std::string fmt = i18n_get("dominant");
+    const char *domLabel = TextFormat(fmt.c_str(), dominantCell.id);
     int fontSize = 20;
-    int tw = MeasureText(label, fontSize);
-    DrawText(label, (winW - tw) / 2, sy + sw + 8, fontSize, BLACK);
+    Vector2 dsize = MeasureTextEx(appFont, domLabel, (float)fontSize, 0);
+    int tw = (int)dsize.x;
+    Vector2 dpos;
+    dpos.x = (winW - tw) / 2;
+    dpos.y = sy + sw + 8;
+    DrawTextEx(appFont, domLabel, dpos, (float)fontSize, 0, BLACK);
 }
 
 void computeAndShowDominant() {
@@ -127,6 +149,22 @@ void computeAndShowDominant() {
     }
     dominantCell = PALETTE[best];
     showDominant = true;
+}
+
+// Help button: open YouTube search/tutorial when clicked
+void handleHelpButton() {
+    Rectangle r = buttonRect(3);
+    if (!buttonClicked(r)) return;
+    // Try to open the URL in the default browser. Prefer URL from .conf (key: help_url).
+    std::string fromConf = getConfig(".conf", "help_url");
+    const char *u = fromConf.empty() ? DEFAULT_HELP_URL : fromConf.c_str();
+    OpenURL(u);
+}
+
+void drawHelpButton() {
+    Rectangle r = buttonRect(3);
+    std::string label = i18n_get("help");
+    drawButton(r, label.c_str(), DARKGRAY);
 }
 
 // Erase button removed — keep palette API (palette_setSelectedIndex) if needed

@@ -18,6 +18,7 @@ set(SOURCES
     src/cli.cpp
     src/game_cmd.cpp
     src/config.cpp
+    src/i18n.cpp
     src/renderer.cpp
     src/editor.cpp
     src/ui/status.cpp

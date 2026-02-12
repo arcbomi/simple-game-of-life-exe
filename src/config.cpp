@@ -36,7 +36,15 @@ Config fileConfig() {
         v = getConfig(path, "sleep"); if (!v.empty()) cfg.sleep = std::stoi(v);
         v = getConfig(path, "space"); if (!v.empty()) cfg.space = std::stoi(v);
         v = getConfig(path, "caption"); if (!v.empty()) cfg.caption = v;
+    v = getConfig(path, "help_url"); if (!v.empty()) cfg.help_url = v;
+        v = getConfig(path, "lang"); if (!v.empty()) cfg.lang = v;
         v = getConfig(path, "createMap"); if (!v.empty()) std::istringstream(v) >> cfg.createMap;
     }
+    return cfg;
+}
+
+// Cached application config. Loads once from .conf on first call.
+const Config &getAppConfig() {
+    static Config cfg = fileConfig();
     return cfg;
 }

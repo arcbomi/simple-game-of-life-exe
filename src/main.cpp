@@ -17,6 +17,12 @@
 #include "ui/button.h"
 #include "cli.h"
 #include "game_cmd.h"
+#include "font.h"
+#include "i18n.h"
+#include <vector>
+
+// Define the application font instance (extern declared in include/font.h)
+Font appFont;
 
 int main(int argc, char** argv) {
     // main(): program entry. Sets up the window and enters the main loop.
@@ -64,6 +70,9 @@ int main(int argc, char** argv) {
     // Initialize rendering (GUI mode)
     InitWindow(N * 8, M * 8, "Game of Life");
     SetTargetFPS(60);
+
+    // Initialize internationalization (loads UI font and translations)
+    i18n_init();
 
     // Main game loop
     while (!WindowShouldClose()) {

@@ -12,6 +12,7 @@ void handleUI() {
     handleToggleButton();
     handleRestartButton();
     handleFinishButton();
+    handleHelpButton();
     palette_handleInput();
 }
 
@@ -20,6 +21,7 @@ void drawUI() {
     drawToggleButton();
     drawRestartButton();
     drawFinishButton();
+    drawHelpButton();
     palette_draw();
     renderStatus();
 }
